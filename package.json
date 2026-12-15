@@ -10,10 +10,12 @@
     "test": "bun test packages/core packages/ui apps/extension apps/pwa",
     "typecheck": "bun run --cwd apps/extension typecheck && bun run --cwd apps/pwa typecheck",
     "build": "bun run --cwd apps/extension build && bun run --cwd apps/pwa build",
-    "e2e": "playwright test --config=e2e/playwright.config.ts"
+    "e2e": "playwright test --config=e2e/playwright.config.ts",
+    "e2e:live": "bun --env-file=.env.local test ./live/mutinynet.test.ts --timeout 900000"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
-    "@types/chrome": "^0.2.5"
+    "@types/chrome": "^0.2.5",
+    "fake-indexeddb": "6.2.9"
   }
 }

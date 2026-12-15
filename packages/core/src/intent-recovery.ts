@@ -5,14 +5,21 @@
 // boot reconciliation only clears one that was never submitted, has expired,
 // or whose coins were spent. Its coins then read as "have 0" while the balance
 // still shows them.
-import { collectIntents, isTerminalIntentState, type ArkIntent, type ArkProvider, type IntentRepository, type VirtualCoin } from '@arkade-os/sdk';
+import {
+  collectBatchRegistrations,
+  isTerminalBatchRegistrationState,
+  type ArkProvider,
+  type BatchRegistration,
+  type BatchRegistrationRepository,
+  type VirtualCoin,
+} from '@arkade-os/sdk';
 
 // A live settle updates its intent at every batch step; one untouched this long
 // has no process behind it any more.
 export const STALE_INTENT_MS = 15 * 60_000;
 
-export async function unfinishedIntents(repo: IntentRepository): Promise<ArkIntent[]> {
-  return (await collectIntents(repo)).filter((i) => !isTerminalIntentState(i.state));
+export async function unfinishedIntents(repo: BatchRegistrationRepository): Promise<BatchRegistration[]> {
+  return (await collectBatchRegistrations(repo)).filter((i) => !isTerminalBatchRegistrationState(i.state));
 }
 
 /**
@@ -20,7 +27,7 @@ export async function unfinishedIntents(repo: IntentRepository): Promise<ArkInte
  * which frees its coins. Asks the server to drop it too, best effort: the server
  * forgets an intent on its own once it expires. Returns how many were released.
  */
-export async function releaseStaleIntents(repo: IntentRepository, arkProvider: Pick<ArkProvider, 'deleteIntent'>, now: number): Promise<number> {
+export async function releaseStaleIntents(repo: BatchRegistrationRepository, arkProvider: Pick<ArkProvider, 'deleteIntent'>, now: number): Promise<number> {
   let released = 0;
   for (const intent of await unfinishedIntents(repo)) {
     if (now - intent.updatedAt < STALE_INTENT_MS) continue;
@@ -29,7 +36,7 @@ export async function releaseStaleIntents(repo: IntentRepository, arkProvider: P
     } catch {
       // Already gone on the server, or unreachable: the local release still stands.
     }
-    await repo.saveIntent({
+    await repo.saveBatchRegistration({
       ...intent,
       state: 'cancelled',
       updatedAt: now,
@@ -47,15 +54,15 @@ export async function releaseStaleIntents(repo: IntentRepository, arkProvider: P
  * no onchain output was a renewal, and the sats it cost were the batch fee.
  * Only intents made on this device are stored, so others stay unknown.
  */
-export async function renewalCommitmentTxids(repo: IntentRepository): Promise<Set<string>> {
+export async function renewalCommitmentTxids(repo: BatchRegistrationRepository): Promise<Set<string>> {
   const txids = new Set<string>();
-  for (const intent of await collectIntents(repo)) {
+  for (const intent of await collectBatchRegistrations(repo)) {
     if (intent.commitmentTransactionId && hasNoOnchainOutput(intent)) txids.add(intent.commitmentTransactionId);
   }
   return txids;
 }
 
-function hasNoOnchainOutput(intent: ArkIntent): boolean {
+function hasNoOnchainOutput(intent: BatchRegistration): boolean {
   try {
     const message: { onchain_output_indexes?: unknown } = JSON.parse(intent.registerProofMessage);
     return Array.isArray(message.onchain_output_indexes) && message.onchain_output_indexes.length === 0;
@@ -66,7 +73,7 @@ function hasNoOnchainOutput(intent: ArkIntent): boolean {
 
 /** How much of one asset the unfinished intents hold, and when the oldest of them can be released. */
 export function reservedAsset(
-  intents: readonly ArkIntent[],
+  intents: readonly BatchRegistration[],
   vtxos: readonly VirtualCoin[],
   assetId: string,
 ): { amount: bigint; releasableAt: number } {
@@ -75,7 +82,7 @@ export function reservedAsset(
   let releasableAt = Infinity;
   for (const intent of intents) {
     let held = 0n;
-    for (const o of intent.intentVtxos) {
+    for (const o of intent.proofInputs) {
       for (const a of byOutpoint.get(`${o.txid}:${o.vout}`)?.assets ?? []) if (a.assetId === assetId) held += a.amount;
     }
     if (held === 0n) continue;
