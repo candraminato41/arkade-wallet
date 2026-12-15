@@ -58,6 +58,39 @@ describe('useCoinControl', () => {
     expect(picker.chosenOutpoints()).toBeUndefined();
   });
 
+  // Regression: reopening reloads the list, but a coin selected before it
+  // was spent/locked stayed in selectedOutpoints, so coinControlActive was
+  // true and chosenOutpoints() still passed the stale outpoint to send
+  // while no coin was shown checked and the selected total was 0.
+  test('reopening drops selections for coins no longer listed', async () => {
+    let list = [coin('a', 0, 1000)];
+    const picker = useCoinControl(async () => list);
+    picker.toggleCoinControl();
+    await tick();
+    picker.toggleCoinSelected(picker.coins.value[0]);
+    expect(picker.chosenOutpoints()).toEqual([{ txid: 'a', vout: 0 }]);
+    picker.toggleCoinControl();
+    list = [coin('b', 1, 500)];
+    picker.toggleCoinControl();
+    await tick();
+    expect(picker.selectedOutpoints.value.size).toBe(0);
+    expect(picker.coinControlActive.value).toBe(false);
+    expect(picker.selectedTotal.value).toBe(0);
+    expect(picker.chosenOutpoints()).toBeUndefined();
+  });
+
+  test('reopening keeps selections for coins still listed', async () => {
+    const { picker } = setup([coin('a', 0, 1000), coin('b', 1, 500)]);
+    picker.toggleCoinControl();
+    await tick();
+    picker.toggleCoinSelected(picker.coins.value[0]);
+    picker.toggleCoinControl();
+    picker.toggleCoinControl();
+    await tick();
+    expect(picker.selectedTotal.value).toBe(1000);
+    expect(picker.chosenOutpoints()).toEqual([{ txid: 'a', vout: 0 }]);
+  });
+
   test('a stale selection is cleared and the list reloaded', async () => {
     const { picker, loads } = setup([coin('a', 0, 1000)]);
     picker.toggleCoinControl();

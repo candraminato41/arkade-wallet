@@ -28,6 +28,11 @@ export function useCoinControl<T extends Coin>(load: () => Promise<T[]>) {
     coinsError.value = '';
     try {
       coins.value = await load();
+      // A coin selected before it was spent or locked is no longer listed:
+      // drop it, or coinControlActive/chosenOutpoints would keep passing
+      // the stale outpoint to send with nothing shown checked.
+      const listed = new Set(coins.value.map(coinKey));
+      selectedOutpoints.value = new Set([...selectedOutpoints.value].filter((key) => listed.has(key)));
     } catch (e: unknown) {
       coinsError.value = String(e);
     } finally {
