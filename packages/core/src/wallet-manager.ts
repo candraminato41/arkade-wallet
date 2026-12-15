@@ -14,7 +14,7 @@ import {
   getNetwork,
   isRetryableProviderError,
   type IWallet,
-  type IntentRepository,
+  type BatchRegistrationRepository,
   type ArkProvider,
   type WalletBalance,
   type NetworkName,
@@ -186,7 +186,7 @@ export class WalletManager {
   private readonly exit: ExitService;
   private readonly assets = new AssetService();
   private settling = false;
-  private intentRepository: IntentRepository | null = null;
+  private intentRepository: BatchRegistrationRepository | null = null;
   private arkProvider: Pick<ArkProvider, 'deleteIntent'> | null = null;
   private settleState: SerializableSettleProgress | null = null;
 

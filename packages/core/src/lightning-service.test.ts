@@ -408,3 +408,21 @@ describe('LightningService network gating', () => {
     expect(await initWith(false)).toBe(false);
   });
 });
+
+describe('claimLockup', () => {
+  test('refuses a lockup that is not a VHTLC before touching the swap record or the secret', async () => {
+    const service = new LightningService(inMemoryStore());
+    let recordRead = false;
+    const fields = service as unknown as { wallet: unknown; arkProvider: unknown; swapStore: unknown };
+    fields.wallet = {};
+    fields.arkProvider = {};
+    fields.swapStore = { getRfqSwap: async () => void (recordRead = true) };
+    const claimLockup = (service as unknown as {
+      claimLockup: (swap: LightningReceiveSwap, vtxos: [], options: { partiallyClaimed: boolean }) => Promise<unknown>;
+    }).claimLockup.bind(service);
+    const programLockup = { ...baseReceiveSwap, lockup: { script: {} as never, address: 'ark1lockup' } };
+
+    await expect(claimLockup(programLockup, [], { partiallyClaimed: false })).rejects.toThrow(/not a VHTLC this wallet can claim/);
+    expect(recordRead).toBe(false);
+  });
+});

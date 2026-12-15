@@ -1,6 +1,6 @@
 import { hex } from '@scure/base';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { contractSigner, type IWallet, type RestArkProvider, type RestIndexerProvider } from '@arkade-os/sdk';
+import { contractSigner, VHTLC, type IWallet, type RestArkProvider, type RestIndexerProvider } from '@arkade-os/sdk';
 import {
   RfqSwapManager,
   arkadeRefunder,
@@ -14,7 +14,6 @@ import {
   type LightningReceiveSwap,
   type LightningSendSwap,
   type LockupVtxo,
-  type ReceiveLockupSwap,
   type RfqSwap,
   type RfqSwapOrigin,
 } from '@arkade-os/swap/protocol';
@@ -480,13 +479,19 @@ export class LightningService {
   // Called once the solver funded a receive lockup. Everything is re-derived
   // from the persisted record so a retry after a restart behaves the same.
   private async claimLockup(
-    swap: ReceiveLockupSwap,
+    swap: LightningReceiveSwap,
     vtxos: readonly LockupVtxo[],
     options: { partiallyClaimed: boolean },
   ): Promise<{ txid: string; amount: number }> {
     if (!this.wallet || !this.arkProvider || !this.swapStore) throw new Error('Lightning is not available');
     if (swap.kind !== 'lightning_receive' || !swap.lockup) {
       throw new Error(`swap ${swap.rfqId} is not a claimable receive lockup`);
+    }
+    // requestLightningReceive builds a VHTLC; the library's other lockup kind
+    // (an Arkade Script program) keeps no payout destination we can read here.
+    const script = swap.lockup.script;
+    if (!(script instanceof VHTLC.ScriptV2)) {
+      throw new Error(`swap ${swap.rfqId}'s lockup is not a VHTLC this wallet can claim`);
     }
     const record = await this.swapStore.getRfqSwap(swap.rfqId);
     if (!record) throw new Error(`no stored record for receive swap ${swap.rfqId}`);
@@ -495,13 +500,13 @@ export class LightningService {
 
     const receiver = await contractSigner(this.wallet, claimSecret.signingDescriptor);
     const preimage = await preimageForSwapRecord(this.wallet, claimSecret);
-    const destinationPkScript = swap.lockup.script.options.nonInteractiveParameters?.receiverPkScript;
+    const destinationPkScript = script.options.nonInteractiveParameters?.receiverPkScript;
     if (!destinationPkScript) {
       throw new Error(`swap ${swap.rfqId}'s covenant carries no payout destination`);
     }
 
     return pushClaim(this.arkProvider, {
-      contract: swap.lockup.script,
+      contract: script,
       receiver,
       preimage,
       vtxos,

@@ -1,7 +1,7 @@
 import {
   IndexedDBWalletRepository,
   IndexedDBContractRepository,
-  IndexedDBIntentRepository,
+  IndexedDBBatchRegistrationRepository,
   type StorageConfig,
 } from '@arkade-os/sdk';
 
@@ -16,6 +16,6 @@ export function createStorageConfig(network: string, scope: string): StorageConf
   return {
     walletRepository: new IndexedDBWalletRepository(dbNameFor('wallet', network, scope)),
     contractRepository: new IndexedDBContractRepository(dbNameFor('contracts', network, scope)),
-    intentRepository: new IndexedDBIntentRepository(dbNameFor('intents', network, scope)),
+    intentRepository: new IndexedDBBatchRegistrationRepository(dbNameFor('intents', network, scope)),
   };
 }

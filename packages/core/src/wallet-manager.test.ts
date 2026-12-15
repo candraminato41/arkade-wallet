@@ -151,7 +151,7 @@ describe('WalletManager.sendAsset', () => {
     const held = { txid: 'c'.repeat(64), vout: 0 };
     function withIntent(manager: WalletManager, updatedAt: number, deleted: unknown[]): void {
       const intents = new Map([['i1', {
-        intentTxId: 'i1',
+        proofTxId: 'i1',
         state: 'waiting_for_batch',
         createdAt: updatedAt,
         updatedAt,
@@ -160,12 +160,12 @@ describe('WalletManager.sendAsset', () => {
         deleteProof: 'p',
         deleteProofMessage: '{}',
         partialForfeits: [],
-        intentVtxos: [held],
+        proofInputs: [held],
       }]]);
       const fields = manager as unknown as { intentRepository: unknown; arkProvider: unknown };
       fields.intentRepository = {
-        getIntentsPage: async () => ({ items: [...intents.values()] }),
-        saveIntent: async (i: { intentTxId: string }) => void intents.set(i.intentTxId, i as never),
+        getBatchRegistrationsPage: async () => ({ items: [...intents.values()] }),
+        saveBatchRegistration: async (i: { proofTxId: string }) => void intents.set(i.proofTxId, i as never),
       };
       fields.arkProvider = { deleteIntent: async (i: unknown) => void deleted.push(i) };
     }
