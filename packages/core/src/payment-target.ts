@@ -62,7 +62,25 @@ function classifyBip21(uri: string): PaymentTargetResult {
     return fail('Could not read that payment URI');
   }
 
-  const amountSats = BIP21.amountSats(uri);
+  // BIP21.amountSats floors to whole sats: amount=0.000000015 (1.5 sats)
+  // would silently fill the amount field with 1, and a sub-sat amount
+  // with 0. Refuse a URI amount that is not a positive whole number of
+  // sats instead of paying a different amount than the URI asked for.
+  // (An unparseable amount= is dropped by the SDK parser and stays
+  // dropped: no amount is filled and the user types their own.)
+  let amountSats: number | undefined;
+  if (typeof parsed.params.amount === 'number') {
+    const rawAmount = new URLSearchParams(uri.slice(uri.indexOf('?') + 1)).get('amount') ?? '';
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(rawAmount);
+    const frac = match?.[2] ?? '';
+    const exactSats = match
+      ? BigInt(match[1]) * 100_000_000n + BigInt((frac + '00000000').slice(0, 8))
+      : 0n;
+    if (!match || /[^0]/.test(frac.slice(8)) || exactSats <= 0n || exactSats > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return fail('That payment URI amount is not a positive whole number of sats');
+    }
+    amountSats = Number(exactSats);
+  }
   const ark = typeof parsed.params.ark === 'string' ? parsed.params.ark : undefined;
   const address = typeof parsed.params.address === 'string' ? parsed.params.address : undefined;
 

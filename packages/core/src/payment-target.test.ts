@@ -50,6 +50,18 @@ describe('classifyPaymentTarget', () => {
     expect(r.ok && r.target.note).toContain('onchain address');
   });
 
+  // The SDK floors amount= to whole sats, so 1.5 sats would silently
+  // become a 1-sat payment and a sub-sat amount a 0 in the amount field.
+  test('rejects a BIP21 amount that is not a positive whole number of sats', () => {
+    for (const amount of ['0.000000015', '0.000000001', '0']) {
+      const r = classifyPaymentTarget(`bitcoin:${BTC}?amount=${amount}`);
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.reason).toContain('whole number of sats');
+    }
+    const ark = classifyPaymentTarget(`bitcoin:${BTC}?ark=${ARK}&amount=0.000000015`);
+    expect(ark.ok).toBe(false);
+  });
+
   test('no note when the URI only offered an ark address', () => {
     const r = classifyPaymentTarget(`bitcoin:?ark=${ARK}`);
     expect(r.ok && r.target.rail).toBe('ark');
