@@ -40,9 +40,10 @@ export const DEFAULT_NETWORK_SETTINGS: NetworkSettings = {
   esploraUrl: NETWORK_PRESETS[0].esploraUrl,
 };
 
-// One spelling per server: a trailing slash, capitals or an explicit default
-// port must not turn the mainnet preset into "Custom", which drops the
-// delegate leaf and so hides the funds at the 3-leaf address.
+// One spelling per server: a trailing slash, capitals, an explicit default
+// port or the root dot on the host name (arkade.computer.) must not turn
+// the mainnet preset into "Custom", which drops the delegate leaf and so
+// hides the funds at the 3-leaf address.
 export function canonicalServerUrl(url: string): string {
   let parsed: URL;
   try {
@@ -50,7 +51,8 @@ export function canonicalServerUrl(url: string): string {
   } catch {
     return url;
   }
-  return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`;
+  const host = parsed.hostname.replace(/\.$/, '') + (parsed.port ? `:${parsed.port}` : '');
+  return `${parsed.protocol}//${host}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`;
 }
 
 export async function loadNetworkSettings(store: KeyValueStore): Promise<NetworkSettings> {

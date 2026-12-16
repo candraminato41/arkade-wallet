@@ -89,7 +89,7 @@ describe('getDelegateUrl', () => {
   // Regression for issue #1: without a delegate the Mutinynet preset built a
   // 2-leaf address, so an imported seed showed a different address than the Arkade wallet.
   test('other spellings of the mutinynet URL still resolve the delegate and the preset', () => {
-    for (const url of ['https://mutinynet.arkade.sh/', 'HTTPS://MUTINYNET.ARKADE.SH', 'https://mutinynet.arkade.sh:443']) {
+    for (const url of ['https://mutinynet.arkade.sh/', 'HTTPS://MUTINYNET.ARKADE.SH', 'https://mutinynet.arkade.sh:443', 'https://mutinynet.arkade.sh./']) {
       expect(getDelegateUrl(url)).toBe('https://delegator.mutinynet.arkade.sh');
       expect(describeNetwork({ arkServerUrl: url, esploraUrl: 'https://mutinynet.com/api' })).toMatchObject({ network: 'mutinynet', isTestnet: true });
     }
@@ -104,7 +104,7 @@ describe('getDelegateUrl', () => {
   // Regression: another spelling of the mainnet URL counted as "Custom", so
   // the delegate leaf was dropped and funds at the 3-leaf address seemed gone.
   test('other spellings of the mainnet URL still resolve the delegate and the preset', () => {
-    for (const url of ['https://arkade.computer/', 'HTTPS://ARKADE.COMPUTER', 'https://arkade.computer:443']) {
+    for (const url of ['https://arkade.computer/', 'HTTPS://ARKADE.COMPUTER', 'https://arkade.computer:443', 'https://arkade.computer./']) {
       expect(getDelegateUrl(url)).toBe('https://delegate.arkade.money');
       expect(describeNetwork({ arkServerUrl: url, esploraUrl: 'https://mempool.arkade.sh/api' })).toMatchObject({ network: 'bitcoin', isTestnet: false });
     }
