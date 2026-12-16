@@ -98,6 +98,29 @@ describe('AssetService.getAssets', () => {
     expect(asset.metadata?.icon).toBeUndefined();
   });
 
+  test('drops issuer decimals outside 0-18 instead of crashing or misstating the balance', async () => {
+    for (const decimals of [200, -2, 2.5]) {
+      const service = new AssetService();
+      const wallet = mockWallet({
+        assets: [{ assetId: 'a1', amount: 150n }],
+        assetDetails: async () => ({ metadata: { decimals } }),
+      });
+      const [asset] = await service.getAssets(wallet);
+      expect(asset.metadata?.decimals).toBeUndefined();
+      expect(asset.displayAmount).toBe(150);
+    }
+  });
+
+  test('keeps decimals at the 18 boundary this wallet itself allows', async () => {
+    const service = new AssetService();
+    const wallet = mockWallet({
+      assets: [{ assetId: 'a1', amount: 150n }],
+      assetDetails: async () => ({ metadata: { decimals: 18 } }),
+    });
+    const [asset] = await service.getAssets(wallet);
+    expect(asset.metadata?.decimals).toBe(18);
+  });
+
   test('drops a malformed icon URL', async () => {
     const service = new AssetService();
     const wallet = mockWallet({

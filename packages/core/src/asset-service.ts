@@ -35,12 +35,23 @@ export function txInvolvesAsset(tx: Pick<TxHistoryEntry, 'assets'>, assetId: str
   return tx.assets?.some((a) => a.assetId === assetId) ?? false;
 }
 
+// Same issuer-controlled metadata as the icon: this wallet only ever creates
+// 0-18 decimals (WalletManager.createAsset), and a larger value from another
+// issuer crashes balance rendering (Intl caps maximumFractionDigits at 100)
+// while a negative or fractional one silently misstates the amount. Dropping
+// it falls back to raw units, like absent metadata.
+function sanitizeDecimals(decimals: number | undefined): number | undefined {
+  return decimals !== undefined && Number.isInteger(decimals) && decimals >= 0 && decimals <= 18
+    ? decimals
+    : undefined;
+}
+
 function toDisplayMetadata(details: AssetDetails): AssetInfo['metadata'] {
   if (!details.metadata) return undefined;
   return {
     name: details.metadata.name,
     ticker: details.metadata.ticker,
-    decimals: details.metadata.decimals,
+    decimals: sanitizeDecimals(details.metadata.decimals),
     icon: sanitizeIconUrl(details.metadata.icon),
   };
 }
