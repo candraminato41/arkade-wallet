@@ -27,16 +27,24 @@ export function withDelegateInfoCache(
 ): DelegateProvider {
   return {
     async getDelegateInfo(): Promise<DelegateInfo> {
+      let info: DelegateInfo;
       try {
-        const info = await live.getDelegateInfo();
-        await store.set(DELEGATE_INFO_STORAGE_KEY, { url, info } satisfies CachedDelegateInfo);
-        return info;
+        info = await live.getDelegateInfo();
       } catch (e) {
-        const cached = await store.get<CachedDelegateInfo>(DELEGATE_INFO_STORAGE_KEY);
+        // Best-effort, like the write below: a broken cache read must not
+        // mask why the service itself failed.
+        const cached = await store.get<CachedDelegateInfo>(DELEGATE_INFO_STORAGE_KEY).catch(() => undefined);
         // Keyed by URL so a different delegator's pubkey is never used.
         if (!cached || cached.url !== url) throw e;
         return cached.info;
       }
+      // Remembering the answer is best-effort: a storage failure (quota, a
+      // browser.storage error) must not throw away a live answer, or the SDK
+      // falls back to the 2-leaf script exactly as if the service were down.
+      await store
+        .set(DELEGATE_INFO_STORAGE_KEY, { url, info } satisfies CachedDelegateInfo)
+        .catch(() => undefined);
+      return info;
     },
     // Not cached: delegating is a live operation, and the SDK treats failure as non-fatal.
     delegate: (intent, forfeitTxs, options) => live.delegate(intent, forfeitTxs, options),

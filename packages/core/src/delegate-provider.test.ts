@@ -80,6 +80,28 @@ describe('withDelegateInfoCache', () => {
     expect((await cached.getDelegateInfo()).pubkey).toBe('rotated');
   });
 
+  // Remembering the answer is best-effort: a storage failure (quota, a
+  // browser.storage error) must not throw away a live answer, or the SDK
+  // falls back to the 2-leaf script exactly as if the service were down.
+  test('returns the live answer even when caching it fails', async () => {
+    const store = inMemoryStore();
+    store.set = async () => {
+      throw new Error('QUOTA_BYTES quota exceeded');
+    };
+    const cached = withDelegateInfoCache(stub(info('ff')).provider, URL_A, store);
+    expect((await cached.getDelegateInfo()).pubkey).toBe('ff');
+  });
+
+  // Likewise a broken cache read must not mask why the service failed.
+  test('rethrows the service error when reading the cache also fails', async () => {
+    const store = inMemoryStore();
+    store.get = async () => {
+      throw new Error('storage unavailable');
+    };
+    const cached = withDelegateInfoCache(stub(info('gg'), { fail: true }).provider, URL_A, store);
+    await expect(cached.getDelegateInfo()).rejects.toThrow('ECONNREFUSED');
+  });
+
   test('delegate() passes straight through and is never cached', async () => {
     const s = stub(info('ee'));
     const cached = withDelegateInfoCache(s.provider, URL_A, inMemoryStore());
