@@ -19,8 +19,20 @@ export function decodeInvoice(raw: string): InvoiceFacts {
     throw new Error('Lightning invoice has no timestamp');
   }
 
-  const amountSats = Math.floor(Number(amountSection.value) / 1000);
-  if (!Number.isFinite(amountSats) || amountSats <= 0) {
+  // Everything downstream (quote, fee, the swap SDK's check) counts whole
+  // sats, so an amount with a millisat remainder must be refused here
+  // rather than floored into a smaller invoice than the payer was shown.
+  let amountMsat: bigint;
+  try {
+    amountMsat = BigInt(amountSection.value);
+  } catch {
+    throw new Error('Lightning invoice amount is invalid');
+  }
+  if (amountMsat % 1000n !== 0n) {
+    throw new Error('Lightning invoice amount is not a whole number of sats - not supported');
+  }
+  const amountSats = Number(amountMsat / 1000n);
+  if (!Number.isSafeInteger(amountSats) || amountSats <= 0) {
     throw new Error('Lightning invoice amount is invalid');
   }
 
